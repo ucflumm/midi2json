@@ -2,16 +2,44 @@
 
 This is a clean, modular, and containerised Go backend service for a **Piano LED Learning Light Bar**. It parses Standard MIDI Files (.mid/.midi), runs heuristics to separate right-clef and left-clef hand events, and formats them into a simplified note-event JSON format. 
 
-It is designed to serve high-performance JSON payloads to clients, specifically ESP32 microcontrollers mounted over an 88-key piano keyboard (mapping MIDI notes 21 to 108 to physical LED groups).
+It also includes a **premium, responsive server-rendered HTMX Dashboard** built with Go `html/template` that lets you upload, inspect, filter, preview events, delete songs, and easily copy integration links!
 
 ---
 
 ## 🛠️ Technology Stack
-* **Language:** Go 1.25 (Modern Go toolchain)
-* **HTTP Framework:** Gin (High performance REST routing)
+* **Backend:** Go 1.25 (Modern Go toolchain)
+* **HTTP Framework:** Gin (High performance REST routing & template serving)
+* **Frontend Library:** [HTMX 1.9.12](https://htmx.org/) (Served locally offline, zero-build client)
+* **Styling (CSS):** Vanilla CSS with modern cyberpunk Obsidian-Purple dark themes, glassmorphism, radial glow gradients, and micro-animations
 * **MIDI Library:** `gitlab.com/gomidi/midi/v2` (Robust, zero-dependency, SMF parsing & timing)
 * **Containerisation:** Docker & Docker Compose
 * **Storage:** Persistent Local Filesystem (No external database required)
+
+---
+
+## 🖥️ Server-Rendered HTMX Dashboard (http://localhost:8080/ui)
+
+The dashboard is accessible directly at **`http://localhost:8080/ui`** on any browser. It is fully server-rendered (no React, no Node.js container, no NPM compile step) and utilizes HTMX for a single-page application (SPA) experience:
+
+1. **Sidebar Navigation:** Displays a list of all your uploaded songs with track counts and durations. Highlights the active song.
+2. **MIDI File Upload:** An interactive drop-box area. Selecting a file instantly uploads, parses, saves, and updates the sidebar listing in place using **HTMX Out-Of-Band (OOB) swaps**, loading the details panel immediately without a full page reload!
+3. **Track Analysis:** A clean tabular list of tracks featuring track name metadata, channels, note counts, average pitch, and inferred parts.
+4. **Dynamic Filters:** You can toggle active track checkboxes or change the "Filter by Hand" dropdown. Modifying any controls instantly triggers an `hx-get` to dynamically rebuild and refresh the events preview stream below it.
+5. **Live Events Preview:** Lists the first 50 filtered note-events in real time along with the absolute event count, color-coded by event type and clef/part badge.
+6. **API Clipboard Panel:** Contains open links (`target="_blank"`) and customized "Copy URL" buttons for all integration endpoints. Clicking "Copy" appends the active browser origin (e.g. `http://localhost:8080`) to the path and provides green visual feedback ("✓ Copied!").
+7. **Deletions:** Click "Delete Song" to purge the MIDI file and generated JSON folders from disk. HTMX clears the dashboard panel with a success notification and updates the sidebar listing OOB concurrently.
+
+---
+
+## 🧼 Friendly Reusable States & Safety Alerts
+
+The UI is built to handle edge cases gracefully with distinct, stylized warning boxes:
+* **No songs uploaded:** `"No songs uploaded yet. Upload a .mid or .midi file to get started."`
+* **MIDI upload or parse failed:** `"Could not parse MIDI file. Format is corrupt or invalid."` (raw errors are safely logged server-side and kept hidden from users).
+* **Song has no valid piano notes:** `"This song contains no valid 88-key piano notes in the standard range 21–108."`
+* **All tracks unknown:** `"Could not confidently identify left and right hand tracks automatically. Use track filtering or manual inspection."`
+* **Current filter returns zero events:** `"No events match the current track/hand filter."`
+* **Song deleted:** `"Song deleted successfully. Select or upload another song."`
 
 ---
 
@@ -31,23 +59,6 @@ data/
 
 ---
 
-## 🎹 Music Model Heuristics
-
-1. **88-Key Range Filtering:** MIDI notes $< 21$ (A0) or $> 108$ (C8) are ignored for physical light bar compatibility.
-2. **Percussion Exclusion:** MIDI Channel 10 (0-indexed channel 9) events are skipped automatically.
-3. **Note Off Unification:** `note_on` events with a velocity of `0` are converted and unified into `note_off`.
-4. **Interleaved Chronological Traversal:** Timing delta-ticks are converted into absolute time in milliseconds (`time_ms`), natively managing tempo changes across tracks.
-5. **Left/Right Hand Inference:**
-   * **Layer 1 (Track Names):** Searches track names for obvious keywords (case-insensitive):
-     * `"right"`, `"rh"`, `"treble"`, `"melody"` $\rightarrow$ Right Hand
-     * `"left"`, `"lh"`, `"bass"` $\rightarrow$ Left Hand
-   * **Layer 2 (Average Pitch):** If exactly two tracks contain notes and both are unidentified, it compares their calculated average pitch:
-     * Higher average pitch $\rightarrow$ Right Hand
-     * Lower average pitch $\rightarrow$ Left Hand
-   * **Manual Override Hook:** Built-in code interface in `converter.ConvertMIDI` allows you to inject explicit track-to-hand mappings, bypassing automated heuristics.
-
----
-
 ## 🚀 Setup & Execution
 
 ### Running with Docker Compose (Recommended)
@@ -55,7 +66,9 @@ You can boot the application instantly on port `8080` with a single command:
 ```bash
 docker compose up --build -d
 ```
-This automatically mounts the local folder `./data` as a volume in the container, meaning your uploaded songs persist between container updates.
+This automatically compiles the Go binary, mounts the local folder `./data` as a volume in the container, and copies the `web/` assets (templates & stylesheets) into the container directory.
+
+**To open the dashboard:** Visit [http://localhost:8080/ui](http://localhost:8080/ui) in your browser!
 
 ### Running & Building Locally
 If you have the Go SDK installed:
@@ -64,7 +77,7 @@ go run cmd/server/main.go
 ```
 
 ### Running Automated Tests
-To run unit tests (including the tempo-change timing fixture and hand heuristics) inside Docker:
+To run the Go unit tests (including the tempo-change timing fixture and hand heuristics) inside Docker:
 ```bash
 docker run --rm -v "${PWD}:/app" -w /app golang:latest go test -v ./...
 ```
@@ -73,125 +86,46 @@ docker run --rm -v "${PWD}:/app" -w /app golang:latest go test -v ./...
 
 ## 🔌 API Endpoints Reference
 
+These raw JSON endpoints are ideal for feeding directly into your ESP32 controller or external widgets.
+
 ### 1. Health Status
 * **Endpoint:** `GET /health`
-* **Response:**
-  ```json
-  {
-    "status": "ok"
-  }
-  ```
 
 ### 2. Upload Song (Multipart Form)
 * **Endpoint:** `POST /api/songs`
 * **Form Field:** `file` (Supports `.mid` or `.midi`)
-* **Response:**
-  ```json
-  {
-    "id": "river-flows-in-you-7c2a8f9b",
-    "title": "River Flows In You",
-    "source_filename": "river.mid",
-    "duration_ms": 182000,
-    "ticks_per_beat": 480,
-    "tempo_bpm": 120,
-    "tracks": [
-      {
-        "id": 0,
-        "name": "Right Hand",
-        "channel": 0,
-        "part": "right",
-        "note_count": 482,
-        "avg_pitch": 72.4
-      },
-      {
-        "id": 1,
-        "name": "Left Hand",
-        "channel": 0,
-        "part": "left",
-        "note_count": 210,
-        "avg_pitch": 45.1
-      }
-    ]
-  }
-  ```
 
-### 3. List Songs
+### 3. List Songs (Metadata Only)
 * **Endpoint:** `GET /api/songs`
-* **Response:** List of metadata elements (similar to the upload response, excluding events list).
 
 ### 4. Get Song Metadata
 * **Endpoint:** `GET /api/songs/:id`
-* **Response:** Structural metadata elements.
 
 ### 5. Get Song Tracks
 * **Endpoint:** `GET /api/songs/:id/tracks`
-* **Response:** Array of track objects indicating track name, notes count, average pitch, and inferred part.
 
-### 6. Get Song Events (Filtered)
+### 6. Get Song Events (Filtered JSON)
 * **Endpoint:** `GET /api/songs/:id/events`
 * **Query Parameters:**
   * `hand`: `both` | `right` | `left` | `unknown` | `all`
   * `tracks`: Comma-separated indices (e.g. `tracks=0,2`)
-* **Response:** Full metadata and events list.
-  ```json
-  {
-    "id": "river-flows-in-you-7c2a8f9b",
-    "title": "River Flows In You",
-    "source_filename": "river.mid",
-    "duration_ms": 182000,
-    "ticks_per_beat": 480,
-    "tempo_bpm": 120,
-    "tracks": [...],
-    "events": [
-      {
-        "time_ms": 0,
-        "type": "note_on",
-        "note": 60,
-        "velocity": 90,
-        "track": 0,
-        "channel": 0,
-        "part": "right"
-      },
-      {
-        "time_ms": 500,
-        "type": "note_off",
-        "note": 60,
-        "velocity": 0,
-        "track": 0,
-        "channel": 0,
-        "part": "right"
-      }
-    ]
-  }
-  ```
 
-### 7. Get ESP32 Compact Playload (First-Class Endpoint)
+### 7. Get ESP32 Compact Payload (First-Class Endpoint)
 * **Endpoint:** `GET /api/songs/:id/esp32`
 * **Query Parameters:** Supports identical `hand` and `tracks` filters as `/events`.
-* **Response:** Minimal array format for microcontrollers.
-  ```json
-  {
-    "id": "river-flows-in-you-7c2a8f9b",
-    "duration_ms": 182000,
-    "events": [
-      [0, 1, 60, 90, 1],
-      [500, 0, 60, 0, 1]
-    ]
-  }
-  ```
+* **Response:** Minimal array format to fit microcontrollers' constraints.
   *Event Array Format:* `[time_ms, type, note, velocity, part]`
   * `type`: `1` = `note_on`, `0` = `note_off`
   * `part`: `0` = `unknown`, `1` = `right`, `2` = `left`
 
 ### 8. Delete Song
 * **Endpoint:** `DELETE /api/songs/:id`
-* **Response:** Removes all filesystem footprints (including original uploads and converted JSON folders).
 
 ---
 
 ## 🧪 Verification via Curl
 
-Here are ready-to-use `curl` snippets to interact with the API:
+Here are ready-to-use `curl` snippets to interact with the raw API:
 
 ```bash
 # 1. Check health
@@ -209,14 +143,8 @@ curl http://localhost:8080/api/songs/{id}/events
 # 5. Get right-hand only events
 curl "http://localhost:8080/api/songs/{id}/events?hand=right"
 
-# 6. Get left-hand only events on track 1
-curl "http://localhost:8080/api/songs/{id}/events?hand=left&tracks=1"
-
-# 7. Stream compact payload to the ESP32
+# 6. Stream compact payload to the ESP32
 curl http://localhost:8080/api/songs/{id}/esp32
-
-# 8. Delete song
-curl -X DELETE http://localhost:8080/api/songs/{id}
 ```
 
 ---

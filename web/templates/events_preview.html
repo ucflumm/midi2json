@@ -1,0 +1,45 @@
+<div class="events-preview-header">
+    <h3>Live Note-Event Streams</h3>
+    <span class="events-count-pill">Showing first {{ len .Events }} of {{ .TotalCount }} events</span>
+</div>
+
+{{ if .Events }}
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time (ms)</th>
+                    <th>Event Type</th>
+                    <th>MIDI Note</th>
+                    <th>Velocity</th>
+                    <th>Track ID</th>
+                    <th>Channel</th>
+                    <th>Part Assignment</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{ range .Events }}
+                    <tr>
+                        <td><code>{{ .TimeMS }}ms</code></td>
+                        <td>
+                            <span style="color: {{ if eq .Type "note_on" }}var(--color-emerald){{ else }}var(--text-secondary){{ end }}; font-weight: 600;">
+                                {{ if eq .Type "note_on" }}⚡ note_on{{ else }}🔌 note_off{{ end }}
+                            </span>
+                        </td>
+                        <td><code>{{ .Note }}</code></td>
+                        <td><code>{{ .Velocity }}</code></td>
+                        <td><code>#{{ .Track }}</code></td>
+                        <td><code>{{ .Channel }}</code></td>
+                        <td>
+                            <span class="badge badge-{{ .Part }}">{{ .Part }}</span>
+                        </td>
+                    </tr>
+                {{ end }}
+            </tbody>
+        </table>
+    </div>
+{{ else }}
+    <div class="alert-box alert-warning">
+        <span>No events match the current track/hand filter.</span>
+    </div>
+{{ end }}

@@ -1,0 +1,21 @@
+{{ if . }}
+    <div id="sidebar-song-list" class="songs-list-container" style="display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
+        {{ range . }}
+            <button class="song-item" 
+                    hx-get="/ui/songs/{{ .ID }}" 
+                    hx-target="#main-content-panel" 
+                    hx-indicator="#main-indicator"
+                    onclick="document.querySelectorAll('.song-item').forEach(el => el.classList.remove('active')); this.classList.add('active');">
+                <div class="song-item-title">{{ .Title }}</div>
+                <div class="song-item-meta">
+                    <span>🎼 {{ len .Tracks }} tracks</span>
+                    <span>⏱️ {{ formatDuration .DurationMS }}</span>
+                </div>
+            </button>
+        {{ end }}
+    </div>
+{{ else }}
+    <div id="sidebar-song-list" class="alert-box alert-info" style="font-size: 0.75rem;">
+        <span>No songs uploaded yet. Upload a .mid or .midi file to get started.</span>
+    </div>
+{{ end }}

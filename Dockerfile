@@ -27,6 +27,9 @@ RUN mkdir -p /app/data/uploads /app/data/songs
 # Copy the compiled binary from the builder stage
 COPY --from=builder /app/piano-light-server /app/piano-light-server
 
+# Copy the web templates and static assets folder for server-rendered HTML UI
+COPY --from=builder /app/web /app/web
+
 # Expose port 8080
 EXPOSE 8080
 

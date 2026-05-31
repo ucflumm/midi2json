@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Piano LED Light Bar Backend Dashboard</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/htmx.min.js"></script>
+    <script src="/static/app.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation & Controls -->
+        <aside>
+            <div class="logo-section">
+                <div class="logo-icon">🎹</div>
+                <div class="logo-text">
+                    <h1>PianoLight</h1>
+                    <p>LED learning server</p>
+                </div>
+            </div>
+
+            <!-- Upload Box -->
+            <div class="upload-card">
+                <!-- Multipart File Upload form posting to /ui/songs/upload -->
+                <form id="upload-form" 
+                      hx-post="/ui/songs/upload" 
+                      hx-encoding="multipart/form-data"
+                      hx-target="#main-content-panel"
+                      hx-indicator="#upload-spinner">
+                    <label class="upload-label" for="file-upload">
+                        <span class="upload-icon">📂</span>
+                        <span class="upload-title">Choose MIDI File</span>
+                        <span class="upload-subtitle">.mid or .midi format</span>
+                        <input type="file" name="file" id="file-upload" accept=".mid,.midi" required 
+                               onchange="document.getElementById('upload-btn').click()">
+                    </label>
+                    <button type="submit" id="upload-btn" style="display: none;"></button>
+                    
+                    <!-- Loading indicator during upload -->
+                    <div id="upload-spinner" class="loading-container htmx-indicator" style="margin-top: 0.5rem; padding: 0.25rem;">
+                        <div class="loading-spinner"></div>
+                        <span>Uploading & parsing...</span>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Songs List Sidebar Panel Container -->
+            <div class="songs-list-container">
+                <div class="song-list-title">Your Songs</div>
+                <div id="sidebar-song-list">
+                    <!-- Rendered songs list fragment -->
+                    {{ template "songs_list.html" . }}
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard View Panel -->
+        <main id="main-content-panel">
+            <div class="main-placeholder">
+                <span class="placeholder-icon">🎵</span>
+                <h2>Welcome to PianoLight Server Dashboard</h2>
+                <p>Upload a MIDI song using the sidebar box, or select a song from your list to inspect tracks, configure clefs, and view API endpoints.</p>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
