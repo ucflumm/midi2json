@@ -1,0 +1,19 @@
+# Local persistent data volume
+data/
+
+# Go binaries and archives
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+piano-light-server
+
+# Go workspace / dependencies
+.go/
+vendor/
+
+# OS specific files
+.DS_Store
+Thumbs.db
